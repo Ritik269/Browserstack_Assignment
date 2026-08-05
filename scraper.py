@@ -7,6 +7,9 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 import os
 import requests
+from deep_translator import GoogleTranslator
+from collections import Counter
+import re
 
 os.makedirs("images", exist_ok=True)
 # ----------------------------
@@ -140,6 +143,7 @@ def get_content(driver):
         By.CSS_SELECTOR,
         "article p"
     )
+    subtitle = get_subtitle(driver)
 
     body = []
 
@@ -147,10 +151,11 @@ def get_content(driver):
 
         text = p.text.strip()
 
-        if len(text) > 30:
+        if len(text) > 30 and text != subtitle:
             body.append(text)
 
     return "\n\n".join(body)
+
 def download_image(driver, article):
 
     try:
@@ -219,6 +224,9 @@ def print_article(article, index):
     print("\nTITLE\n")
     print(article["title_spanish"])
 
+    print("\nENGLISH TITLE\n")
+    print(article["title_english"])
+
     print("\nSUBTITLE\n")
     print(article["subtitle"])
 
@@ -227,6 +235,90 @@ def print_article(article, index):
 
     print("\nIMAGE")
     print(article["image"])
+
+def translate_titles(results):
+
+    print("\nTranslating titles...\n")
+
+    translator = GoogleTranslator(
+        source="es",
+        target="en"
+    )
+
+    for article in results:
+
+        try:
+
+            translated = translator.translate(
+                article["title_spanish"]
+            )
+
+            article["title_english"] = translated
+
+            print(f"Spanish : {article['title_spanish']}")
+            print(f"English : {translated}")
+            print("-" * 60)
+
+        except Exception as e:
+
+            print(e)
+
+            article["title_english"] = ""
+
+    return results
+
+def analyze_repeated_words(results):
+
+    print("\n========== WORD ANALYSIS ==========\n")
+
+    all_words = []
+
+    for article in results:
+
+        title = article["title_english"].lower()
+
+        # Remove punctuation
+        title = re.sub(r"[^a-zA-Z\s]", "", title)
+
+        words = title.split()
+
+        all_words.extend(words)
+
+    counter = Counter(all_words)
+
+    repeated = False
+
+    for word, count in counter.items():
+
+        if count > 2:
+
+            repeated = True
+            print(f"{word} : {count}")
+
+    if not repeated:
+        print("No word appears more than twice.")
+
+import json
+import os
+
+def save_results(results):
+
+    os.makedirs("output", exist_ok=True)
+
+    with open(
+        "output/articles.json",
+        "w",
+        encoding="utf-8"
+    ) as file:
+
+        json.dump(
+            results,
+            file,
+            ensure_ascii=False,
+            indent=4
+        )
+
+    print("\n✅ Results saved to output/articles.json")
 # ----------------------------
 # Main
 # ----------------------------
@@ -260,15 +352,25 @@ def main():
 
     for article in articles:
 
-        results.append(
-            scrape_article(driver, article)
-        )
+      results.append(
+        scrape_article(driver, article)
+    )
 
+# Translate all titles
+    results = translate_titles(results)
+
+# Print all article information
     for index, article in enumerate(results, start=1):
 
-        print_article(article, index)
+      print_article(article, index)
 
+    analyze_repeated_words(results)
+
+    save_results(results)
+    
+    input("\nPress Enter to close browser...")
     driver.quit()
+    
 
 
 if __name__ == "__main__":
