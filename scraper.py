@@ -85,6 +85,35 @@ def go_to_opinion(driver):
     print(driver.current_url)
     print(driver.title)
 
+def get_first_five_articles(driver):
+
+     wait = WebDriverWait(driver, 30)
+
+     print("\nFinding articles...")
+
+     article_links = wait.until(
+        EC.presence_of_all_elements_located(
+            (
+                By.CSS_SELECTOR,
+                "article h2 a"
+            )
+        )
+    )
+
+     print(f"Found {len(article_links)} articles\n")
+
+     first_five = []
+
+     for article in article_links[:5]:
+       title = article.text.strip()
+       url = article.get_attribute("href")
+
+       first_five.append({
+        "title": title,
+        "url": url
+    })
+
+     return first_five
 
 # ----------------------------
 # Main
@@ -113,7 +142,22 @@ def main():
 
     go_to_opinion(driver)
 
+    articles = get_first_five_articles(driver)
+
+    print("\n========== FIRST FIVE ARTICLES ==========\n")
+
+    for i, article in enumerate(articles, start=1):
+
+      print(f"Article {i}")
+
+      print("Title :", article["title"])
+
+      print("URL   :", article["url"])
+
+      print("-" * 60)
+
     input("\nPress Enter to close browser...")
+
 
     driver.quit()
 
