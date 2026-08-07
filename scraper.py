@@ -10,15 +10,37 @@ import requests
 from deep_translator import GoogleTranslator
 from collections import Counter
 import re
+import time
+import json
+import uuid
+
+filename = f"output/articles_{uuid.uuid4()}.json"
 
 os.makedirs("images", exist_ok=True)
+
+print(
+    "BROWSERSTACK ENV:",
+    os.getenv("BROWSERSTACK")
+)
 # ----------------------------
 # Create Chrome Driver
 # ----------------------------
 def create_driver():
-    driver = webdriver.Chrome(
-        service=Service(ChromeDriverManager().install())
-    )
+    if os.getenv("BROWSERSTACK") == "true":
+
+        print("Running on BrowserStack...")
+
+        driver = webdriver.Chrome()
+
+        
+
+    else:
+
+        print("Running locally...")
+
+        driver = webdriver.Chrome(
+            service=Service(ChromeDriverManager().install())
+        )
 
     driver.maximize_window()
 
@@ -50,40 +72,33 @@ def accept_cookies(driver):
 # ----------------------------
 def go_to_opinion(driver):
 
-    wait = WebDriverWait(driver, 30)
+    wait = WebDriverWait(driver, 40)
 
     print("Looking for Opinion section...")
 
     opinion_link = wait.until(
-        EC.presence_of_element_located(
-            (
-                By.CSS_SELECTOR,
-                "a[href='https://elpais.com/opinion/']"
-            )
+    EC.presence_of_element_located(
+        (
+            By.XPATH,
+            "//a[contains(@href,'/opinion')]"
         )
     )
+)
 
     driver.execute_script(
-        "arguments[0].scrollIntoView({block:'center'});",
-        opinion_link
-    )
+    "arguments[0].scrollIntoView({block:'center'});",
+    opinion_link
+)
 
-    wait.until(
-        EC.element_to_be_clickable(
-            (
-                By.CSS_SELECTOR,
-                "a[href='https://elpais.com/opinion/']"
-            )
-        )
-    )
+    time.sleep(1)
 
     driver.execute_script(
-        "arguments[0].click();",
-        opinion_link
-    )
+    "arguments[0].click();",
+     opinion_link
+)
 
     wait.until(
-        EC.url_contains("/opinion/")
+        EC.url_contains("/opinion")
     )
 
     print("✅ Navigated to Opinion section")
@@ -92,38 +107,55 @@ def go_to_opinion(driver):
 
 def get_first_five_articles(driver):
 
-     wait = WebDriverWait(driver, 30)
+    wait = WebDriverWait(driver, 30)
 
-     print("\nFinding articles...")
+    print("\nFinding articles...")
 
-     article_links = wait.until(
-        EC.presence_of_all_elements_located(
-            (
-                By.CSS_SELECTOR,
-                "article h2 a"
-            )
+    wait.until(
+        EC.presence_of_element_located(
+            (By.TAG_NAME, "body")
         )
     )
 
-     print(f"Found {len(article_links)} articles\n")
+    links = driver.find_elements(By.TAG_NAME, "a")
 
-     first_five = []
+    articles = []
+    seen = set()
 
-     for article in article_links[:5]:
-       title = article.text.strip()
-       url = article.get_attribute("href")
+    for link in links:
 
-       first_five.append({
-        "title": title,
-        "url": url
-    })
+        href = link.get_attribute("href")
+        title = link.text.strip()
 
-     return first_five
+        if not href:
+            continue
+
+        # Accept only actual opinion articles
+        if not re.search(r"/opinion/\d{4}-\d{2}-\d{2}/.*\.html$", href):
+            continue
+
+        if href in seen:
+            continue
+
+        seen.add(href)
+
+        articles.append({
+            "title": title,
+            "url": href
+        })
+
+    print(f"Found {len(articles)} article links")
+    print("\nCollected URLs:")
+
+    for article in articles[:5]:
+     print(article["url"])
+
+    return articles[:5]
 def get_title(driver):
 
     return driver.find_element(
-        By.CSS_SELECTOR,
-        "h1.a_t"
+        By.TAG_NAME,
+        "h1"
     ).text
 def get_subtitle(driver):
 
@@ -140,8 +172,8 @@ def get_subtitle(driver):
 def get_content(driver):
 
     paragraphs = driver.find_elements(
-        By.CSS_SELECTOR,
-        "article p"
+        By.TAG_NAME,
+        "p"
     )
     subtitle = get_subtitle(driver)
 
@@ -173,9 +205,9 @@ def download_image(driver, article):
         )
 
         image_path = os.path.join(
-            "images",
-            image_name
-        )
+        "images",
+        str(uuid.uuid4()) + "_" + image_name
+)
 
         response = requests.get(image_url)
 
@@ -193,19 +225,57 @@ def download_image(driver, article):
 
 def scrape_article(driver, article):
 
-    wait = WebDriverWait(driver, 30)
+    wait = WebDriverWait(driver, 40)
+
+    print("\nOpening article:")
+    print(article["url"])
 
     driver.get(article["url"])
+    print("Current URL:", driver.current_url)
 
-    wait.until(
-        EC.presence_of_element_located(
-            (By.CSS_SELECTOR, "h1.a_t")
+# Skip non-article pages
+    if not article["url"].endswith(".html"):
+     print("Skipping non-article page")
+     return None
+
+    # Accept cookies if popup appears again
+    accept_cookies(driver)
+
+    print("Page title:", driver.title)
+    print(driver.page_source[:1000])
+
+    try:
+
+        wait.until(
+            EC.presence_of_element_located(
+                (By.TAG_NAME, "h1")
+            )
         )
-    )
+
+        print("✅ Article loaded")
+
+    except Exception:
+
+        print("❌ Article title not found")
+
+        print("Current URL:", driver.current_url)
+
+        driver.save_screenshot(
+            "article_failed.png"
+        )
+
+        raise
+
+
+    title = driver.find_element(
+        By.TAG_NAME,
+        "h1"
+    ).text
+
 
     return {
 
-        "title_spanish": get_title(driver),
+        "title_spanish": title,
 
         "subtitle": get_subtitle(driver),
 
@@ -298,17 +368,16 @@ def analyze_repeated_words(results):
     if not repeated:
         print("No word appears more than twice.")
 
-import json
-import os
+
 
 def save_results(results):
 
     os.makedirs("output", exist_ok=True)
 
     with open(
-        "output/articles.json",
-        "w",
-        encoding="utf-8"
+    filename,
+    "w",
+    encoding="utf-8"
     ) as file:
 
         json.dump(
@@ -324,53 +393,111 @@ def save_results(results):
 # ----------------------------
 def main():
 
-    print("Starting browser...")
+    driver = None
 
-    driver = create_driver()
+    try:
 
-    print("Opening El País...")
+        print("Starting browser...")
 
-    driver.get("https://elpais.com/")
+        driver = create_driver()
 
-    wait = WebDriverWait(driver, 30)
+        print("Opening El País...")
 
-    wait.until(
-        lambda d: d.execute_script(
-            "return document.readyState"
-        ) == "complete"
-    )
+        driver.get("https://elpais.com/")
 
-    print("✅ Homepage loaded")
+        wait = WebDriverWait(driver, 30)
 
-    accept_cookies(driver)
+        wait.until(
+            lambda d: d.execute_script(
+                "return document.readyState"
+            ) == "complete"
+        )
 
-    go_to_opinion(driver)
+        print("✅ Homepage loaded")
 
-    articles = get_first_five_articles(driver)
 
-    results = []
+        accept_cookies(driver)
 
-    for article in articles:
+        go_to_opinion(driver)
 
-      results.append(
-        scrape_article(driver, article)
-    )
 
-# Translate all titles
-    results = translate_titles(results)
+        articles = get_first_five_articles(driver)
 
-# Print all article information
-    for index, article in enumerate(results, start=1):
+        print("Articles found:")
+        print(articles)
 
-      print_article(article, index)
 
-    analyze_repeated_words(results)
+        results = []
 
-    save_results(results)
-    
-    input("\nPress Enter to close browser...")
-    driver.quit()
-    
+
+        for article in articles:
+
+            try:
+
+                result = scrape_article(
+                    driver,
+                    article
+                )
+                if result:
+                 results.append(result)
+
+            except Exception as e:
+
+                print(
+                    "Article failed:",
+                    article["url"]
+                )
+
+                print(e)
+
+
+
+        results = translate_titles(results)
+
+
+        for index, article in enumerate(results, start=1):
+
+            print_article(article,index)
+
+
+        analyze_repeated_words(results)
+
+        save_results(results)
+
+
+
+        # BrowserStack pass status
+        
+
+        driver.execute_script(
+                'browserstack_executor: {"action":"setSessionStatus","arguments":{"status":"passed","reason":"Scraping completed successfully"}}'
+            )
+
+
+    except Exception as e:
+
+
+        print("❌ TEST FAILED")
+        print(e)
+
+
+       
+
+        driver.execute_script(
+                'browserstack_executor: {"action":"setSessionStatus","arguments":{"status":"failed","reason":"Script exception"}}'
+            )
+
+
+        raise
+
+
+    finally:
+
+        if driver:
+
+
+
+         driver.quit()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,51 @@
+userName: ritikbharti_NCW4h0
+accessKey: 4FYDGVyssqr5h8fhWzyE
+
+framework: selenium
+
+platforms:
+
+  # Desktop Safari
+  - os: OS X
+    osVersion: Sequoia
+    browserName: Safari
+    browserVersion: latest
+
+  # Mobile Safari
+  - deviceName: iPhone 15
+    osVersion: 17
+    browserName: Safari
+
+  # Chrome
+  - os: Windows
+    osVersion: 11
+    browserName: Chrome
+    browserVersion: latest
+
+  # Edge
+  - os: Windows
+    osVersion: 11
+    browserName: Edge
+    browserVersion: latest
+
+  # Firefox
+  - os: Windows
+    osVersion: 11
+    browserName: Firefox
+    browserVersion: latest
+
+parallelsPerPlatform: 1
+
+browserstackLocal: false
+
+buildName: El Pais Scraper Assignment
+
+sessionName: ${DATE_TIME}
+
+projectName: BrowserStack Assignment
+
+testObservability: true
+
+debug: true
+
+networkLogs: true
