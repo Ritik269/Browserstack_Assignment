@@ -42,7 +42,10 @@ def create_driver():
             service=Service(ChromeDriverManager().install())
         )
 
-    driver.maximize_window()
+    try:
+       driver.maximize_window()
+    except Exception:
+     pass
 
     return driver
 

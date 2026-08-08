@@ -6,10 +6,11 @@ framework: selenium
 platforms:
 
   # Desktop Safari
-  - os: OS X
-    osVersion: Sequoia
-    browserName: Safari
-    browserVersion: latest
+  - deviceName: Samsung Galaxy S23
+    osVersion: 13
+    browserName: Chrome
+    realMobile: true
+
 
   # Mobile Safari
   - deviceName: iPhone 15
