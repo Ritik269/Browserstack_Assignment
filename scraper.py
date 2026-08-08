@@ -1,7 +1,6 @@
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
-
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -32,9 +31,7 @@ def create_driver():
 
         driver = webdriver.Chrome()
 
-        
-
-    else:
+   else:
 
         print("Running locally...")
 
@@ -64,10 +61,10 @@ def accept_cookies(driver):
 
         cookie_button.click()
 
-        print("✅ Cookies accepted")
+        print("Cookies accepted")
 
     except Exception:
-        print("ℹ️ Cookie popup not displayed")
+        print("Cookie popup not displayed")
 
 
 # ----------------------------
@@ -104,7 +101,7 @@ def go_to_opinion(driver):
         EC.url_contains("/opinion")
     )
 
-    print("✅ Navigated to Opinion section")
+    print("Navigated to Opinion section")
     print(driver.current_url)
     print(driver.title)
 
@@ -170,7 +167,7 @@ def get_subtitle(driver):
 
     except Exception:
 
-        return ""
+        return "no subtitle found"
 
 def get_content(driver):
 
@@ -255,11 +252,11 @@ def scrape_article(driver, article):
             )
         )
 
-        print("✅ Article loaded")
+        print("Article loaded")
 
     except Exception:
 
-        print("❌ Article title not found")
+        print("Article title not found")
 
         print("Current URL:", driver.current_url)
 
@@ -390,7 +387,7 @@ def save_results(results):
             indent=4
         )
 
-    print("\n✅ Results saved to output/articles.json")
+    print("\n Results saved to output/articles.json")
 # ----------------------------
 # Main
 # ----------------------------
@@ -416,7 +413,7 @@ def main():
             ) == "complete"
         )
 
-        print("✅ Homepage loaded")
+        print(" Homepage loaded")
 
 
         accept_cookies(driver)
@@ -480,7 +477,7 @@ def main():
     except Exception as e:
 
 
-        print("❌ TEST FAILED")
+        print("TEST FAILED")
         print(e)
 
 
